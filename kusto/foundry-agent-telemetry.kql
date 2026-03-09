@@ -1,0 +1,69 @@
+Query OpenTelemetry spans emitted by src/telemetry.py from Application Insights > Logs.
+This blade uses the legacy lowercase schema and stores custom attributes in customDimensions.
+1. Application Insights > Logs: legacy lowercase schema (`requests`, `customDimensions`)
+2. Linked Log Analytics workspace > Logs: workspace PascalCase schema (`AppRequests`, `Properties`)
+//
+NOTE: SpanKind.SERVER spans land in `requests`; SpanKind.CLIENT/INTERNAL land in `dependencies`.
+If results are empty, run the diagnostic query at the bottom of this file first.
+
+requests
+// | where timestamp > ago(24h)
+| where name == "foundry.agent.invoke"
+| extend correlation_id = tostring(customDimensions["correlation_id"])
+| extend agent_name = tostring(customDimensions["agent_name"])
+| extend status = tostring(customDimensions["status"])
+| extend latency_ms = todouble(customDimensions["latency_ms"])
+| extend guardrail_triggered = tobool(customDimensions["guardrail_triggered"])
+| extend guardrail_reason = tostring(customDimensions["guardrail_reason"])
+| extend response_id = tostring(customDimensions["response_id"])
+| extend user_message_length = toint(customDimensions["user_message_length"])
+| extend assistant_message_length = toint(customDimensions["assistant_message_length"])
+| extend error = tostring(customDimensions["error"])
+| where status == "incomplete" // once guardrails are triggered, the status will be "incomplete."
+| project
+    timestamp,
+    cloud_RoleName,
+    name,
+    success,
+    duration,
+    correlation_id,
+    agent_name,
+    status,
+    latency_ms,
+    guardrail_triggered,
+    guardrail_reason,
+    response_id,
+    user_message_length,
+    assistant_message_length,
+    error,
+    operation_Id,
+    operation_ParentId
+| order by timestamp desc
+
+// Example summary view:
+
+requests
+| where timestamp > ago(24h)
+| where name == "foundry.agent.invoke"
+| extend agent_name = tostring(customDimensions["agent_name"])
+| extend status = tostring(customDimensions["status"])
+| where status == "incomplete"
+| summarize
+    total_runs = count(),
+    failures = countif(success == false),
+    avg_duration_ms = avg(duration)
+  by agent_name, status
+| order by total_runs desc
+
+// ── Diagnostic: verify data is arriving ──────────────────────────────────────
+// Run this first if the primary query returns nothing.
+// It searches both requests and dependencies across 7 days and shows all spans
+// from the pii-monitoring service, regardless of span name.
+//
+union requests, dependencies
+| where timestamp > ago(7d)
+| where cloud_RoleName == "pii-monitoring"
+      or customDimensions has "correlation_id"
+| project timestamp, itemType, name, success, duration, cloud_RoleName, customDimensions
+| order by timestamp desc
+| limit 50
