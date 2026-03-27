@@ -5,7 +5,7 @@ import uuid
 
 from src.agent_client import invoke_agent
 from src.config import Settings, get_settings
-from src.models import MonitoredInvocationResult
+from src.models import AgentTurn, MonitoredInvocationResult
 from src.telemetry import emit_invocation_result, setup_telemetry
 
 
@@ -20,7 +20,7 @@ def monitor_agent_message(
     started_at = time.perf_counter()
 
     try:
-        turn = invoke_agent(message, active_settings)
+        turn: AgentTurn = invoke_agent(message, active_settings)
         result = MonitoredInvocationResult(
             correlation_id=correlation_id,
             agent_name=active_settings.foundry_agent_name,

@@ -37,7 +37,7 @@ def invoke_agent(message: str, settings: Settings) -> AgentTurn:
 
                 try:
                     response = openai_client.responses.create(**request)
-                except Exception as api_exc:  # noqa: BLE001
+                except Exception as api_exc:
                     if _is_content_filter_error(api_exc):
                         return AgentTurn(
                             guardrail_triggered=True,
@@ -50,7 +50,7 @@ def invoke_agent(message: str, settings: Settings) -> AgentTurn:
                     raw_content=_extract_output_text(response),
                     status=getattr(response, "status", "completed") or "completed",
                 )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise AgentInvocationError(str(exc)) from exc
 
 

@@ -7,7 +7,6 @@ NOTE: SpanKind.SERVER spans land in `requests`; SpanKind.CLIENT/INTERNAL land in
 If results are empty, run the diagnostic query at the bottom of this file first.
 
 requests
-// | where timestamp > ago(24h)
 | where name == "foundry.agent.invoke"
 | extend correlation_id = tostring(customDimensions["correlation_id"])
 | extend agent_name = tostring(customDimensions["agent_name"])
@@ -43,7 +42,6 @@ requests
 // Example summary view:
 
 requests
-| where timestamp > ago(24h)
 | where name == "foundry.agent.invoke"
 | extend agent_name = tostring(customDimensions["agent_name"])
 | extend status = tostring(customDimensions["status"])
